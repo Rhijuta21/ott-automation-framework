@@ -96,6 +96,16 @@ jobs:
       - name: Set up Jellyfin
         uses: ./.github/actions/setup-jellyfin
 
+      # Firefox on Linux has no bundled proprietary codec support (unlike
+      # Chrome, which ships its own regardless of OS) -- confirmed live:
+      # without this, every playback-dependent test failed with a real
+      # DirectPlay session never starting, even though the UI interaction
+      # (finding the card, clicking Play) worked correctly. A bare Ubuntu
+      # runner has none of these GStreamer plugins installed by default.
+      - name: Install GStreamer codec plugins for Firefox playback
+        if: matrix.browser == 'firefox'
+        run: sudo apt-get update && sudo apt-get install -y gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav
+
       - name: Run Selenium workflow + DB validation tests
         working-directory: selenium-java
         run: mvn --batch-mode --no-transfer-progress test -Dbrowser=${{ matrix.browser }}
