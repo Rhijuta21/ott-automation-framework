@@ -1,0 +1,98 @@
+name: E2E Tests
+
+# The real gate: all 6 workflows in both stacks, the DB validation layer,
+# and the REST API suite, against a freshly provisioned Jellyfin +
+# Homestead. Chromium only -- see nightly-regression.yml for the full
+# cross-browser matrix. Playwright, API, and Selenium suites run
+# sequentially in one job (not parallel jobs) deliberately: running
+# multiple browser sessions against Jellyfin's Homestead plugin
+# concurrently caused its household-state checks to flap (confirmed live
+# during development -- see playwright-typescript/playwright.config.ts's
+# workers: 1 and this project's docs).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    name: Workflows 1-6 + DB validation (both stacks) + API tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - run: npm ci
+
+      - name: Install Playwright's Chromium browser
+        working-directory: playwright-typescript
+        run: npx playwright install --with-deps chromium
+
+      - name: Set up Jellyfin
+        uses: ./.github/actions/setup-jellyfin
+
+      - name: Run Playwright workflow + DB validation tests (chromium)
+        working-directory: playwright-typescript
+        run: npx playwright test --project=chromium
+
+      - name: Run API tests
+        working-directory: api-tests
+        run: npx playwright test
+
+      - name: Run Selenium Java workflow + DB validation tests
+        working-directory: selenium-java
+        run: mvn --batch-mode --no-transfer-progress test
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-typescript/playwright-report/
+          retention-days: 14
+
+      - name: Upload API test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-tests-report
+          path: api-tests/playwright-report/
+          retention-days: 14
+
+      - name: Upload Selenium screenshots + Surefire reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-java-results
+          path: |
+            selenium-java/target/screenshots/
+            selenium-java/target/surefire-reports/
+          retention-days: 14
+
+      - name: Dump Jellyfin container logs
+        if: always()
+        run: docker compose -f docker/docker-compose.yml logs > jellyfin-container.log
+
+      - name: Upload Jellyfin container logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jellyfin-container-log
+          path: jellyfin-container.log
+          retention-days: 14
+
+      - name: Tear down Jellyfin
+        if: always()
+        run: docker compose -f docker/docker-compose.yml down -v

@@ -1,0 +1,11 @@
+node_modules/
+target/
+test-results/
+playwright-report/
+allure-results/
+*.class
+.env
+.env.*
+database-validation/jellyfin-snapshot.db
+database-validation/jellyfin-snapshot.db-wal
+database-validation/jellyfin-snapshot.db-shm

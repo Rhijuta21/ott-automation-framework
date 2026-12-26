@@ -1,0 +1,25 @@
+name: Set up Jellyfin
+description: >
+  Starts Jellyfin from its official prebuilt image (no from-source build
+  needed, unlike the banking project's ParaBank -- Jellyfin publishes a
+  real image), then runs provision-jellyfin.mjs to complete the startup
+  wizard, create the Movies library, generate and tag the two fixture
+  clips every workflow depends on, install the Homestead plugin, and issue
+  the admin API key -- all via pure REST API calls, confirmed live to need
+  no browser automation anywhere in the flow. Exports
+  JELLYFIN_ADMIN_API_KEY to the job environment so every later step's test
+  run picks it up automatically. Shared by all CI workflows so the boot
+  sequence is defined exactly once.
+
+runs:
+  using: composite
+  steps:
+    - name: Start Jellyfin
+      shell: bash
+      run: docker compose -f docker/docker-compose.yml up -d --wait --wait-timeout 120
+
+    - name: Provision Jellyfin (wizard, library, fixtures, Homestead, API key)
+      shell: bash
+      run: |
+        node docker/provision-jellyfin.mjs | tee provision.log
+        grep '^JELLYFIN_ADMIN_API_KEY=' provision.log >> "$GITHUB_ENV"

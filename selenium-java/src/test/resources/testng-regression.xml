@@ -1,0 +1,8 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="Regression Suite" parallel="none">
+    <test name="OTT Workflows">
+        <packages>
+            <package name="com.qa.ott.tests"/>
+        </packages>
+    </test>
+</suite>
