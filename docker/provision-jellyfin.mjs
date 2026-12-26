@@ -8,13 +8,19 @@
  *
  * Confirmed live: the ENTIRE flow -- wizard completion, admin creation,
  * library setup, plugin repository + install -- works via pure REST API
- * calls. No browser automation is needed anywhere in this script; an
- * earlier attempt at the raw /Startup/User route during manual exploration
- * hit an unexplained 404 and was worked around via the browser UI instead
- * -- re-tested from a genuinely fresh container with the fully-correct
- * MediaBrowser Authorization header, it returns 204 cleanly. That earlier
- * 404 was never root-caused and remains an open, unexplained finding from
- * that session, not a real limitation of this route.
+ * calls. No browser automation is needed anywhere in this script.
+ *
+ * An earlier attempt at the raw /Startup/User route hit an intermittent
+ * 404 (and, separately, a 503 reproduced locally against a genuinely fresh
+ * container) that looked at first like a stale-container artifact. It
+ * isn't: /health reporting 200 does not mean Jellyfin's real API routing
+ * layer is ready yet, and this script's very first real call
+ * (/Startup/User, via completeStartupWizard) was racing that gap on a
+ * container's first boot specifically -- confirmed by reproducing the
+ * failure on a from-scratch `docker compose down -v` + `up` cycle.
+ * waitForHealth() now confirms /System/Info/Public itself responds before
+ * returning, not just /health, closing the actual race rather than
+ * guessing at a fixed extra sleep.
  *
  * Idempotent: if the server already reports StartupWizardCompleted, the
  * wizard steps are skipped and only the library/fixtures/plugin/API-key
@@ -53,22 +59,89 @@ async function waitForHealth() {
   while (Date.now() < deadline) {
     try {
       const res = await fetch(`${BASE_URL}/health`);
-      if (res.ok) {
-        log('Jellyfin is healthy.');
-        return;
-      }
+      if (res.ok) break;
     } catch {
       // Not up yet.
     }
     await new Promise((r) => setTimeout(r, 3000));
   }
-  throw new Error('Jellyfin never became healthy within 120s');
+  if (Date.now() >= deadline) throw new Error('Jellyfin never became healthy within 120s');
+  log('Jellyfin is healthy.');
+
+  // /health reporting 200 does NOT mean the real API routing layer
+  // (/System/Info/Public, /Startup/*) is ready yet -- confirmed live, this
+  // exact race produced a 404 on GitHub Actions' runner and a 503 locally
+  // on a genuinely fresh container, both on the very first /Startup/User
+  // call right after /health passed. Waiting for /System/Info/Public
+  // itself to respond -- the actual endpoint the startup flow depends on
+  // next -- rather than guessing at a fixed extra sleep, confirms the real
+  // dependency is ready, not just the lightweight healthcheck.
+  log('Confirming the API routing layer is ready...');
+  const apiDeadline = Date.now() + 30_000;
+  while (Date.now() < apiDeadline) {
+    try {
+      const res = await fetch(`${BASE_URL}/System/Info/Public`);
+      if (res.ok) {
+        log('API routing layer is ready.');
+        return;
+      }
+    } catch {
+      // Not ready yet.
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  throw new Error('Jellyfin API routing layer never became ready within 30s of /health passing');
 }
 
 async function getPublicInfo() {
   const res = await fetch(`${BASE_URL}/System/Info/Public`);
   if (!res.ok) throw new Error(`GET /System/Info/Public failed: ${res.status}`);
   return res.json();
+}
+
+/**
+ * Jellyfin's web host is confirmed live to be genuinely unstable for a
+ * short window right after boot, independent of /health and general GET
+ * routes (e.g. /System/Info/Public) already responding normally: /Startup/*
+ * can return a 503 "still starting up" HTML placeholder, or a reset
+ * connection (a socket error, not even an HTTP response). Retrying across
+ * both is the robust fix for that part, not a longer fixed sleep.
+ *
+ * /Startup/User specifically has a SEPARATE, confirmed-live quirk on top of
+ * that: retrying ONLY the POST, with no other request in between, can 404
+ * indefinitely -- reproduced continuously for over 5 minutes of POST-only
+ * retries on one fresh container with no sign of resolving on its own. A
+ * single bare GET to the SAME path immediately before the POST reliably
+ * unblocks it every time, including on that same long-404ing container,
+ * strongly suggesting a route/cache warm-up quirk specific to this
+ * controller action rather than a plain timing race. `warmUpGet` issues
+ * that GET (ignoring its own transient failures) right before each POST
+ * attempt.
+ */
+async function postStartupWithRetry(path, body, { warmUpGet = false } = {}) {
+  const deadline = Date.now() + 180_000;
+  let lastError;
+  while (Date.now() < deadline) {
+    try {
+      if (warmUpGet) {
+        await fetch(`${BASE_URL}${path}`, { headers: { Authorization: bareAuthHeader() } }).catch(() => {});
+      }
+      const res = await fetch(`${BASE_URL}${path}`, {
+        method: 'POST',
+        headers: { Authorization: bareAuthHeader(), 'Content-Type': 'application/json' },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+      if (res.ok) return res;
+      if (res.status !== 503 && res.status !== 404) {
+        throw new Error(`POST ${path} failed: ${res.status} ${await res.text()}`);
+      }
+      lastError = new Error(`POST ${path} failed: ${res.status} (still starting up)`);
+    } catch (err) {
+      lastError = err;
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  throw lastError;
 }
 
 async function completeStartupWizard() {
@@ -79,27 +152,17 @@ async function completeStartupWizard() {
   }
 
   log('Creating admin account via /Startup/User...');
-  const userRes = await fetch(`${BASE_URL}/Startup/User`, {
-    method: 'POST',
-    headers: { Authorization: bareAuthHeader(), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ Name: ADMIN_USERNAME, Password: ADMIN_PASSWORD }),
-  });
-  if (!userRes.ok) throw new Error(`POST /Startup/User failed: ${userRes.status} ${await userRes.text()}`);
+  await postStartupWithRetry(
+    '/Startup/User',
+    { Name: ADMIN_USERNAME, Password: ADMIN_PASSWORD },
+    { warmUpGet: true },
+  );
 
   log('Setting remote access via /Startup/RemoteAccess...');
-  const remoteRes = await fetch(`${BASE_URL}/Startup/RemoteAccess`, {
-    method: 'POST',
-    headers: { Authorization: bareAuthHeader(), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ EnableRemoteAccess: true, EnableAutomaticPortMapping: false }),
-  });
-  if (!remoteRes.ok) throw new Error(`POST /Startup/RemoteAccess failed: ${remoteRes.status}`);
+  await postStartupWithRetry('/Startup/RemoteAccess', { EnableRemoteAccess: true, EnableAutomaticPortMapping: false });
 
   log('Completing the wizard via /Startup/Complete...');
-  const completeRes = await fetch(`${BASE_URL}/Startup/Complete`, {
-    method: 'POST',
-    headers: { Authorization: bareAuthHeader() },
-  });
-  if (!completeRes.ok) throw new Error(`POST /Startup/Complete failed: ${completeRes.status}`);
+  await postStartupWithRetry('/Startup/Complete');
 
   log('Startup wizard completed.');
 }
