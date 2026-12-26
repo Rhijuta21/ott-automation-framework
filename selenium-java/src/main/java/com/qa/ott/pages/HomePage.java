@@ -57,11 +57,13 @@ public class HomePage {
     /** True once the given title's card renders under "My Media"/"Recently Added" -- confirms the library is actually visible to this user, not just that the page loaded. */
     public boolean isTitleVisible(String title) {
         try {
+            // 10 attempts (not 5) -- same Firefox-is-measurably-slower margin
+            // issue as clickPlayOnCard's identical card-wait.
             return HomesteadOverlays.retryWithOverlayDismissal(driver, () -> {
                 new WebDriverWait(driver, Duration.ofSeconds(3))
                         .until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//a[@title='" + title + "']")));
                 return true;
-            }, 5);
+            }, 10);
         } catch (RuntimeException e) {
             return false;
         }
@@ -74,10 +76,15 @@ public class HomePage {
         // appearing on a non-deterministic delay and blocking home's own
         // data fetch from completing (confirmed live in the Playwright
         // stack: the card search timed out with the dialog still open).
+        // 10 attempts (not 5) -- confirmed live against the nightly
+        // cross-browser matrix: Firefox renders the post-login home view
+        // measurably slower than Chrome, and 5 attempts at 3s each wasn't
+        // always enough margin even with no overlay actually blocking
+        // anything.
         HomesteadOverlays.retryWithOverlayDismissal(driver, () -> {
             new WebDriverWait(driver, Duration.ofSeconds(3)).until(ExpectedConditions.presenceOfElementLocated(cardBy));
             return null;
-        }, 5);
+        }, 10);
         // A page-wide "first Play button" is only safe with exactly one
         // title in the library -- with two or more, every card renders its
         // own Play button and picking the first one in DOM order can click
