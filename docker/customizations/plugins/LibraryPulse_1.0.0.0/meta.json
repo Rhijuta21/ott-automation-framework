@@ -1,0 +1,14 @@
+{
+  "category": "General",
+  "description": "Read-only library size, runtime, and rating summary on its own dashboard page.",
+  "guid": "c3a1b1a0-6e3f-4e4a-9a1e-6a5e0c9f1b20",
+  "name": "Library Pulse",
+  "overview": "A quick-glance library stats dashboard page.",
+  "owner": "ott-automation-framework",
+  "targetAbi": "12.4.0.0",
+  "timestamp": "2026-12-27T00:00:00.0000000Z",
+  "version": "1.0.0.0",
+  "status": "Active",
+  "autoUpdate": false,
+  "assemblies": []
+}

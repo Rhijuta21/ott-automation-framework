@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Library Pulse</title>
+    <style>
+        .lp-page {
+            background: rgb(15, 13, 11);
+            color: rgb(238, 233, 225);
+            font-family: "Noto Sans", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            padding: 24px 32px;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+        .lp-page h1 { font-size: 22px; font-weight: 650; margin: 0 0 8px; }
+        .lp-page p.lp-sub { color: rgb(192, 184, 172); margin: 0 0 20px; font-size: 14px; }
+        .lp-cards { display: flex; gap: 16px; flex-wrap: wrap; }
+        .lp-card {
+            padding: 16px 20px;
+            border-radius: 14px;
+            background: rgba(226, 168, 87, 0.08);
+            border: 1px solid rgba(226, 168, 87, 0.3);
+            min-width: 160px;
+        }
+        .lp-card .lp-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: rgb(192, 184, 172);
+        }
+        .lp-card .lp-value {
+            font-size: 28px;
+            font-weight: 650;
+            margin-top: 6px;
+            color: rgb(235, 189, 125);
+        }
+        .lp-error {
+            display: none;
+            color: rgb(255, 107, 107);
+            margin-top: 16px;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body class="lp-page">
+    <h1>Library Pulse</h1>
+    <p class="lp-sub">A read-only summary of this server's library -- no configuration to save here.</p>
+    <div class="lp-cards">
+        <div class="lp-card">
+            <div class="lp-label">Total Titles</div>
+            <div class="lp-value" id="lpTotalTitles">&hellip;</div>
+        </div>
+        <div class="lp-card">
+            <div class="lp-label">Total Runtime</div>
+            <div class="lp-value" id="lpTotalRuntime">&hellip;</div>
+        </div>
+        <div class="lp-card">
+            <div class="lp-label">Avg. Rating</div>
+            <div class="lp-value" id="lpAvgRating">&hellip;</div>
+        </div>
+    </div>
+    <p class="lp-error" id="lpError"></p>
+
+    <script type="text/javascript">
+        (function () {
+            function getAccessToken() {
+                try {
+                    var raw = localStorage.getItem('jellyfin_credentials');
+                    if (!raw) return null;
+                    var parsed = JSON.parse(raw);
+                    var server = (parsed.Servers || [])[0];
+                    return server ? server.AccessToken : null;
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            function showError(message) {
+                var el = document.getElementById('lpError');
+                el.style.display = 'block';
+                el.textContent = message;
+            }
+
+            var token = getAccessToken();
+            if (!token) {
+                showError('Could not find an active session token.');
+                return;
+            }
+
+            fetch('/LibraryPulse/Stats', {
+                headers: { Authorization: 'MediaBrowser Token="' + token + '"' }
+            })
+                .then(function (res) {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return res.json();
+                })
+                .then(function (stats) {
+                    document.getElementById('lpTotalTitles').textContent = stats.totalTitles ?? stats.TotalTitles;
+                    var hours = stats.totalRuntimeHours ?? stats.TotalRuntimeHours;
+                    document.getElementById('lpTotalRuntime').textContent = hours + 'h';
+                    var rating = stats.averageCommunityRating ?? stats.AverageCommunityRating;
+                    document.getElementById('lpAvgRating').textContent = rating != null ? Number(rating).toFixed(2) : 'n/a';
+                })
+                .catch(function (err) {
+                    showError('Could not load library stats: ' + err.message);
+                });
+        })();
+    </script>
+</body>
+</html>

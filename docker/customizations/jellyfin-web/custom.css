@@ -1,0 +1,73 @@
+/* ===================================================================
+   Jellyfin -- custom theme (2026 redesign)
+   Applied via the server's own supported "Custom CSS" setting
+   (Dashboard -> General), never by touching Jellyfin's own source.
+   Jellyfin sets its "jpf" and "jf-palette" design tokens as an INLINE
+   style on <html>, which beats any stylesheet rule regardless of
+   selector or source order -- every override below needs !important
+   for that reason, confirmed live by inspecting the rendered page.
+   =================================================================== */
+
+:root {
+  /* Warm gold accent replacing the stock neutral/blue theme */
+  --jpf-accent: rgb(226, 168, 87) !important;
+  --jpf-accent-hover: rgb(235, 189, 125) !important;
+  --jpf-accent-text: rgb(235, 189, 125) !important;
+  --jpf-on-accent: rgb(26, 19, 8) !important;
+  --jpf-accent-a08: rgba(226, 168, 87, 0.08) !important;
+  --jpf-accent-a18: rgba(226, 168, 87, 0.18) !important;
+  --jpf-accent-a30: rgba(226, 168, 87, 0.3) !important;
+  --jpf-accent-a40: rgba(226, 168, 87, 0.4) !important;
+  --jpf-accent-a50: rgba(226, 168, 87, 0.5) !important;
+  --jpf-ring: rgb(226, 168, 87) !important;
+
+  /* Slightly warm near-black, instead of stock neutral gray-black */
+  --jpf-bg: rgb(15, 13, 11) !important;
+  --jpf-gate-bg: rgb(15, 13, 11) !important;
+  --jpf-panel: rgb(26, 23, 20) !important;
+  --jpf-panel-2: rgb(36, 32, 28) !important;
+  --jpf-border: rgb(58, 52, 45) !important;
+  --jpf-control-border: rgb(120, 110, 96) !important;
+  --jpf-text-1: rgb(238, 233, 225) !important;
+  --jpf-text-2: rgb(192, 184, 172) !important;
+  --jpf-text-3: rgb(150, 142, 132) !important;
+
+  /* Softer, more contemporary corners */
+  --jpf-r-sm: 10px !important;
+  --jpf-r-md: 16px !important;
+  --jpf-r-lg: 24px !important;
+  --jf-shape-borderRadius: 8px !important;
+  --jf-card-borderRadius: 0.6em !important;
+
+  /* MUI palette tokens -- cascades to every MUI component (buttons,
+     progress bars, sliders, app bar) without per-component overrides */
+  --jf-palette-primary-main: #e2a857 !important;
+  --jf-palette-primary-mainChannel: 226 168 87 !important;
+  --jf-palette-primary-light: rgb(235, 189, 125) !important;
+  --jf-palette-primary-lightChannel: 235 189 125 !important;
+  --jf-palette-primary-dark: rgb(181, 128, 58) !important;
+  --jf-palette-primary-darkChannel: 181 128 58 !important;
+  --jf-palette-secondary-main: #e2a857 !important;
+  --jf-palette-secondary-mainChannel: 226 168 87 !important;
+  --jf-palette-secondary-light: rgb(235, 189, 125) !important;
+  --jf-palette-secondary-lightChannel: 235 189 125 !important;
+  --jf-palette-secondary-dark: rgb(181, 128, 58) !important;
+  --jf-palette-secondary-darkChannel: 181 128 58 !important;
+  --jf-palette-LinearProgress-primaryBg: rgb(99, 74, 33) !important;
+  --jf-palette-LinearProgress-secondaryBg: rgb(99, 74, 33) !important;
+  --jf-palette-Slider-primaryTrack: rgb(99, 74, 33) !important;
+  --jf-palette-Slider-secondaryTrack: rgb(99, 74, 33) !important;
+}
+
+/* Legacy (non-MUI) skin elements still used for the header chrome */
+.skinHeader {
+  border-bottom: 1px solid rgba(226, 168, 87, 0.15);
+}
+
+.pageTitle {
+  letter-spacing: 0.01em;
+}
+
+.emby-button.raised.button-submit {
+  font-weight: 600;
+}

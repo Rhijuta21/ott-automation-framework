@@ -1,14 +1,19 @@
 name: ott-automation-framework
 
-# Unlike ParaBank, Jellyfin publishes an official, actively-maintained
-# Docker image directly (docker.io/jellyfin/jellyfin) -- no custom
-# multi-stage build needed here. Config/cache/media are named volumes so
-# a `docker compose down` (without -v) preserves state across restarts,
-# matching the fresh-per-test-run philosophy via `down -v` when a truly
-# clean instance is needed.
+# Jellyfin publishes an official, actively-maintained Docker image
+# directly (docker.io/jellyfin/jellyfin) -- no multi-stage source build
+# needed, unlike ParaBank. We still build a thin local wrapper (see
+# ./Dockerfile) that layers our own UI customizations on top of it.
+# Config/cache/media are named volumes so a `docker compose down`
+# (without -v) preserves state across restarts, matching the
+# fresh-per-test-run philosophy via `down -v` when a truly clean
+# instance is needed.
 services:
   jellyfin:
-    image: jellyfin/jellyfin:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: jellyfin-qa:latest
     container_name: ott-qa-jellyfin
     ports:
       # Host port 8096 is Jellyfin's real default; no known collision with
