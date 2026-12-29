@@ -111,8 +111,10 @@ public class DbValidationTest extends BaseTest {
             // reporting under CI load (confirmed live: a real, non-null row
             // existed but playCount was still 0 -- the report had started
             // but not yet incremented the counter). Poll instead of
-            // guessing a fixed delay long enough for the worst case.
-            long deadline = System.currentTimeMillis() + java.time.Duration.ofSeconds(15).toMillis();
+            // guessing a fixed delay long enough for the worst case. 15s
+            // still wasn't enough on CI's actual runner, which has
+            // genuinely less CPU/memory headroom than local dev hardware.
+            long deadline = System.currentTimeMillis() + java.time.Duration.ofSeconds(30).toMillis();
             DbHelper.PlaybackUserData userData = null;
             while (System.currentTimeMillis() < deadline) {
                 userData = DbHelper.getPlaybackUserData(account.username, "QA-Synthetic-Clip");

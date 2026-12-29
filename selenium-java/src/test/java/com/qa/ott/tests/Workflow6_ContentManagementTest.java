@@ -57,7 +57,14 @@ public class Workflow6_ContentManagementTest extends BaseTest {
             // dashboard's "Recently Added" section lags further behind the
             // raw catalog API than the default 10-attempt budget covers
             // under CI load (confirmed live).
-            Assert.assertTrue(homePage.isTitleVisible(TITLE, 20));
+            // 20 attempts (60s) still wasn't enough on CI's actual runner --
+            // confirmed live it needed ~89s there, nearly double what the
+            // same code needed on a faster local machine with Firefox
+            // installed. CI's hosted runner genuinely has less CPU/memory
+            // headroom than local dev hardware, so the margin that looks
+            // generous locally isn't automatically generous where it
+            // actually has to hold up.
+            Assert.assertTrue(homePage.isTitleVisible(TITLE, 40));
             homePage.playTitle(TITLE);
 
             MediaFileOps.removeMovieFolder(FOLDER_NAME);

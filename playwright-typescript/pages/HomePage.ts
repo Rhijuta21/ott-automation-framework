@@ -48,7 +48,11 @@ export class HomePage {
     // appearing on a non-deterministic delay and blocking home's own data
     // fetch from completing (confirmed live: the card search timed out with
     // the dialog still open in the failure screenshot).
-    await retryWithOverlayDismissal(this.page, () => card.waitFor({ state: 'visible', timeout: 3_000 }), 8);
+    // 8 attempts (24s) still wasn't enough on CI's actual runner -- it has
+    // genuinely less CPU/memory headroom than local dev hardware, so a
+    // margin that looks generous locally isn't automatically generous
+    // where it actually has to hold up.
+    await retryWithOverlayDismissal(this.page, () => card.waitFor({ state: 'visible', timeout: 3_000 }), 20);
     // A page-wide "first Play button" is only safe with exactly one title in
     // the library -- with two or more, every card renders its own Play
     // button and .first() can click the wrong card's (confirmed live: it
