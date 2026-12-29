@@ -105,11 +105,20 @@ test.describe('Database Validation', () => {
       expect(db.getPlaybackUserData(account.username, 'QA-Synthetic-Clip')).toBeNull();
 
       await homePage.playTitle('QA-Synthetic-Clip');
-      await page.waitForTimeout(2_000);
+
+      // A flat sleep here raced Jellyfin's own playback-progress reporting
+      // under CI load (confirmed live: the nightly run's retry attempt
+      // found a real, non-null row, but playCount was still 0 -- the
+      // report had started but not yet incremented the counter). Poll the
+      // DB instead of guessing a fixed delay long enough for the worst case.
+      await expect
+        .poll(() => db.getPlaybackUserData(account.username, 'QA-Synthetic-Clip')?.playCount, {
+          timeout: 15_000,
+        })
+        .toBeGreaterThanOrEqual(1);
 
       const userData = db.getPlaybackUserData(account.username, 'QA-Synthetic-Clip');
       expect(userData).not.toBeNull();
-      expect(userData!.playCount).toBeGreaterThanOrEqual(1);
       expect(userData!.lastPlayedDate).not.toBeNull();
     } finally {
       // Same crash workaround as Workflow 1 -- give Jellyfin's background

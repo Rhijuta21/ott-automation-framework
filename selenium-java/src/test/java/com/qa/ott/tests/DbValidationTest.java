@@ -106,13 +106,26 @@ public class DbValidationTest extends BaseTest {
             Assert.assertNull(DbHelper.getPlaybackUserData(account.username, "QA-Synthetic-Clip"));
 
             homePage.playTitle("QA-Synthetic-Clip");
-            try {
-                Thread.sleep(2000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+
+            // A flat sleep here raced Jellyfin's own playback-progress
+            // reporting under CI load (confirmed live: a real, non-null row
+            // existed but playCount was still 0 -- the report had started
+            // but not yet incremented the counter). Poll instead of
+            // guessing a fixed delay long enough for the worst case.
+            long deadline = System.currentTimeMillis() + java.time.Duration.ofSeconds(15).toMillis();
+            DbHelper.PlaybackUserData userData = null;
+            while (System.currentTimeMillis() < deadline) {
+                userData = DbHelper.getPlaybackUserData(account.username, "QA-Synthetic-Clip");
+                if (userData != null && userData.playCount >= 1) {
+                    break;
+                }
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
 
-            DbHelper.PlaybackUserData userData = DbHelper.getPlaybackUserData(account.username, "QA-Synthetic-Clip");
             Assert.assertNotNull(userData);
             Assert.assertTrue(userData.playCount >= 1);
             Assert.assertNotNull(userData.lastPlayedDate);
