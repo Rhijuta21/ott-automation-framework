@@ -51,6 +51,23 @@ test.describe('Workflow 5 - Playback Failure Recovery', () => {
       restoreMediaFile(MATURE_CLIP_PATH);
       fileBroken = false;
 
+      // Confirmed live: Jellyfin doesn't notice a file came back just
+      // because it's back on disk -- it keeps treating the item as broken
+      // until a library scan re-probes it, the same way it kept trusting
+      // cached metadata instead of re-probing when the file first
+      // disappeared (see the file-level comment). Without this, this
+      // test's own "recovers once restored" step -- and any OTHER test
+      // sharing this fixture that runs afterward, since QA-Mature-Clip is
+      // also used by Workflow 3 and the DB-validation suite -- could hit a
+      // stale "still broken" state even though the file is genuinely back.
+      await admin.refreshLibrary();
+      await expect
+        .poll(() => admin.movieExists('QA-Mature-Clip'), {
+          message: 'expected QA-Mature-Clip to be recognized again after being restored',
+          timeout: 15_000,
+        })
+        .toBe(true);
+
       // Real recovery: the same title, now actually playable again.
       await homePage.playTitle('QA-Mature-Clip');
     } finally {
