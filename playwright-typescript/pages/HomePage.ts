@@ -48,7 +48,7 @@ export class HomePage {
     // appearing on a non-deterministic delay and blocking home's own data
     // fetch from completing (confirmed live: the card search timed out with
     // the dialog still open in the failure screenshot).
-    await retryWithOverlayDismissal(this.page, () => card.waitFor({ state: 'visible', timeout: 3_000 }), 5);
+    await retryWithOverlayDismissal(this.page, () => card.waitFor({ state: 'visible', timeout: 3_000 }), 8);
     // A page-wide "first Play button" is only safe with exactly one title in
     // the library -- with two or more, every card renders its own Play
     // button and .first() can click the wrong card's (confirmed live: it
