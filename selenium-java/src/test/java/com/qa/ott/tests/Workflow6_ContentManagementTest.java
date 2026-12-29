@@ -52,7 +52,12 @@ public class Workflow6_ContentManagementTest extends BaseTest {
 
             HomePage homePage = new HomePage(driver());
             homePage.open();
-            Assert.assertTrue(homePage.isTitleVisible(TITLE));
+            // Wider budget than the default: this title was JUST catalogued
+            // by the refreshLibrary()+pollUntil() above, and the home
+            // dashboard's "Recently Added" section lags further behind the
+            // raw catalog API than the default 10-attempt budget covers
+            // under CI load (confirmed live).
+            Assert.assertTrue(homePage.isTitleVisible(TITLE, 20));
             homePage.playTitle(TITLE);
 
             MediaFileOps.removeMovieFolder(FOLDER_NAME);

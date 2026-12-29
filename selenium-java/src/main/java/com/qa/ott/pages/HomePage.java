@@ -56,6 +56,20 @@ public class HomePage {
 
     /** True once the given title's card renders under "My Media"/"Recently Added" -- confirms the library is actually visible to this user, not just that the page loaded. */
     public boolean isTitleVisible(String title) {
+        return isTitleVisible(title, 10);
+    }
+
+    /**
+     * Same as {@link #isTitleVisible(String)}, with its own attempt budget
+     * for a title that was JUST added -- the home dashboard's own
+     * "Recently Added" section lags noticeably further behind than the raw
+     * catalog API does (confirmed live: admin.movieExists() via the API
+     * already returns true well before this UI check reliably passes, even
+     * at 10 attempts / 30s under CI load), so a freshly-catalogued title
+     * needs more margin than a title that's already been stable in the
+     * library for a while.
+     */
+    public boolean isTitleVisible(String title, int attempts) {
         try {
             // 10 attempts (not 5) -- same Firefox-is-measurably-slower margin
             // issue as clickPlayOnCard's identical card-wait.
@@ -63,7 +77,7 @@ public class HomePage {
                 new WebDriverWait(driver, Duration.ofSeconds(3))
                         .until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//a[@title='" + title + "']")));
                 return true;
-            }, 10);
+            }, attempts);
         } catch (RuntimeException e) {
             return false;
         }
