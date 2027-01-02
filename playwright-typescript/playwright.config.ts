@@ -7,7 +7,13 @@ export default defineConfig({
   // one run clipped mid-cleanup with the actual assertions already passed
   // (confirmed live).
   timeout: 90_000,
-  retries: process.env.CI ? 1 : 0,
+  // 1 retry wasn't enough for db-validation's playCount check specifically
+  // under Firefox on three separate scheduled nightly runs in a row (all
+  // passed on chromium/webkit, and on manually re-triggered runs against an
+  // already-warm container) -- 2 gives that one genuinely flaky path a
+  // second real chance without masking a true regression, which would
+  // still fail all 3 attempts.
+  retries: process.env.CI ? 2 : 0,
   // Single shared Jellyfin container, single admin API key -- running tests
   // concurrently against it caused Homestead's own household-state checks to
   // flap under contention (confirmed live: the "Who's Watching?" gate kept

@@ -252,6 +252,31 @@ async function ensureFixtureClips(token, adminUserId) {
     }
     if (!item) throw new Error(`Fixture "${fixture.name}" was never catalogued after the scan`);
 
+    // Cataloguing an item and generating its primary thumbnail are two
+    // separate steps -- the first confirms up above, the second can still
+    // be running in the background on a freshly provisioned container.
+    // Nightly's scheduled runs always start from a genuinely fresh
+    // container (unlike a manually re-triggered run against one that's
+    // already been provisioned once today), which is exactly when this
+    // gap is widest -- confirmed live as the difference between scheduled
+    // runs intermittently timing out waiting for the home page's card to
+    // render and manually re-triggered runs passing cleanly.
+    const imageDeadline = Date.now() + 30_000;
+    let imageReady = false;
+    while (Date.now() < imageDeadline) {
+      const imgRes = await fetch(`${BASE_URL}/Items/${item.Id}/Images/Primary`, {
+        headers: { Authorization: authHeader(token) },
+      });
+      if (imgRes.ok) {
+        imageReady = true;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    if (!imageReady) {
+      log(`Warning: "${fixture.name}" has no primary image ready yet after 30s -- continuing anyway.`);
+    }
+
     if (item.OfficialRating === fixture.rating) {
       log(`Fixture "${fixture.name}" already tagged "${fixture.rating}" -- skipping.`);
       continue;
