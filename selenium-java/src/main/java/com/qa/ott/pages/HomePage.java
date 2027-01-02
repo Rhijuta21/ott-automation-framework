@@ -2,6 +2,7 @@ package com.qa.ott.pages;
 
 import com.qa.ott.config.ConfigReader;
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
@@ -128,8 +129,51 @@ public class HomePage {
         clickPlayOnCard(title);
         // Hash-route navigation again (see LoginPage) -- wait for the real
         // player DOM, not the URL.
-        new WebDriverWait(driver, Duration.ofSeconds(15))
+        WebElement video = new WebDriverWait(driver, Duration.ofSeconds(15))
                 .until(ExpectedConditions.presenceOfElementLocated(By.tagName("video")));
+
+        // The <video> element existing isn't the same as playback actually
+        // having started -- our fixture clips carry an audio tone track
+        // (see MediaFileOps), and Firefox's default autoplay policy blocks
+        // autoplay-with-sound without an explicit user gesture, unlike
+        // Chromium here. The element renders, sits paused, and Jellyfin
+        // never reports a play event -- confirmed live: this is why the
+        // DB-validation playCount check kept failing on Firefox
+        // specifically and consistently. A real click on the player
+        // surface is a genuine user gesture, so it satisfies that policy
+        // the same way an actual user pressing play would -- a JS-executed
+        // click() is a synthetic, untrusted event and would NOT satisfy
+        // this, so this has to be a real WebDriver click, not a JS
+        // workaround. That means waiting out the buffering spinner first
+        // (confirmed live: clicking mid-buffer threw
+        // ElementClickInterceptedException, the spinner genuinely overlaps
+        // the video at that point) rather than forcing the click through.
+        // Different overlays intercept it at different moments though (the
+        // buffering spinner, the OSD page container still animating in) --
+        // rather than enumerate every one, retry the click itself on
+        // ElementClickInterceptedException for a few seconds, the same
+        // shape of fix already used elsewhere in this project for exactly
+        // this class of problem.
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        Boolean paused = (Boolean) js.executeScript("return arguments[0].paused;", video);
+        if (Boolean.TRUE.equals(paused)) {
+            long clickDeadline = System.currentTimeMillis() + Duration.ofSeconds(10).toMillis();
+            while (true) {
+                try {
+                    video.click();
+                    break;
+                } catch (org.openqa.selenium.ElementClickInterceptedException e) {
+                    if (System.currentTimeMillis() >= clickDeadline) throw e;
+                    try {
+                        Thread.sleep(500);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+            }
+        }
+        new WebDriverWait(driver, Duration.ofSeconds(10))
+                .until(d -> !(Boolean) js.executeScript("return arguments[0].paused;", video));
     }
 
     /**

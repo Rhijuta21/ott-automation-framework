@@ -77,7 +77,34 @@ export class HomePage {
     await this.clickPlayOnCard(title);
     // Hash-route navigation again (see LoginPage) -- wait for the real player
     // DOM, not the URL.
-    await this.page.locator('video').first().waitFor({ state: 'visible', timeout: 15_000 });
+    const video = this.page.locator('video').first();
+    await video.waitFor({ state: 'visible', timeout: 15_000 });
+
+    // The <video> element existing isn't the same as playback actually
+    // having started -- our fixture clips carry an audio tone track (see
+    // MediaFileOps), and Firefox's default autoplay policy blocks
+    // autoplay-with-sound without an explicit user gesture, unlike
+    // Chromium/WebKit here. The element renders, sits paused, and
+    // Jellyfin never reports a play event -- confirmed live: this is why
+    // the DB-validation playCount check kept failing on Firefox
+    // specifically and consistently, never on chromium/webkit, no matter
+    // how long the check waited. A real click on the player surface is a
+    // genuine user gesture, so it satisfies that policy the same way an
+    // actual user pressing play would.
+    if (await video.evaluate((el: any) => el.paused)) {
+      // Different overlays intercept this at different moments (the
+      // buffering spinner, the OSD page container still animating in) --
+      // Playwright's own click() already retries past exactly this kind of
+      // transient interception automatically, it just needs an explicit
+      // timeout wide enough to outlast it rather than the (much shorter)
+      // default actionability timeout.
+      await video.click({ timeout: 10_000 });
+    }
+    await this.page.waitForFunction(
+      (el: any) => !el.paused,
+      await video.elementHandle(),
+      { timeout: 10_000 },
+    );
   }
 
   /**

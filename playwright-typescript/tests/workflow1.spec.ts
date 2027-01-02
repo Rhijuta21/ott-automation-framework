@@ -53,8 +53,11 @@ test.describe('Workflow 1 - Registration to Streaming', () => {
       // UserDataChangeNotifier timer throws an unhandled
       // "Invalid user ID" ArgumentException, fatal to the whole process,
       // when it flushes a queued playback-progress update for a user
-      // already deleted. A short pause lets that timer flush first.
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
+      // already deleted. A short pause lets that timer flush first -- 3s
+      // wasn't always enough margin under CI load (confirmed live: the
+      // container segfaulted again at that duration on a scheduled
+      // nightly run).
+      await new Promise((resolve) => setTimeout(resolve, 8_000));
       if (userId) await admin.deleteUser(userId);
       await admin.dispose();
     }

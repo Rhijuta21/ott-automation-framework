@@ -77,9 +77,11 @@ public class Workflow1_RegistrationToStreamingTest extends BaseTest {
             // "Invalid user ID" ArgumentException, fatal to the whole
             // process, when it flushes a queued playback-progress update
             // for a user already deleted. A short pause lets that timer
-            // flush first.
+            // flush first -- 3s wasn't always enough margin under CI load
+            // (confirmed live: the container segfaulted again at that
+            // duration on a scheduled nightly run).
             try {
-                Thread.sleep(3000);
+                Thread.sleep(8000);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }

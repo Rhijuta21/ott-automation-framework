@@ -122,8 +122,13 @@ test.describe('Database Validation', () => {
       expect(userData!.lastPlayedDate).not.toBeNull();
     } finally {
       // Same crash workaround as Workflow 1 -- give Jellyfin's background
-      // UserDataChangeNotifier timer time to flush before the user row disappears.
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
+      // UserDataChangeNotifier timer time to flush before the user row
+      // disappears. 3s wasn't always enough margin under CI load --
+      // confirmed live: the Jellyfin container itself segfaulted (exit
+      // code 139), not just a slow assertion, matching this project's own
+      // already-documented SIGSEGV bug (deleting a user shortly after that
+      // user generates a playback event).
+      await new Promise((resolve) => setTimeout(resolve, 8_000));
       if (userId) await admin.deleteUser(userId);
       await admin.dispose();
     }
